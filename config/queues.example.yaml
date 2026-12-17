@@ -1,0 +1,18 @@
+queues:
+  - id: reception
+    label_en: Reception
+    label_fr: Reception
+    hours: "09:00-17:00"
+    max_wait_seconds: 180
+    overflow: voicemail
+  - id: support
+    label_en: Support
+    label_fr: Soutien
+    hours: "09:00-17:00"
+    max_wait_seconds: 300
+    overflow: callback
+ivr:
+  greeting_en: "Thank you for calling. This call may be recorded with your consent. Press 1 for reception, 2 for support, 9 to repeat in French."
+  greeting_fr: "Merci de votre appel. Cet appel peut etre enregistre avec votre consentement. Appuyez sur 1 pour la reception, 2 pour le soutien."
+  consent_key: "1"
+  decline_key: "2"
