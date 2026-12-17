@@ -6,6 +6,7 @@ from astral_key.astral_key import (
     authorize_agent_action, create_caller_challenge,
     create_guardian_invite, create_presentation_request,
     issue_consent_receipt, mint_agent_token, present_predicate,
+    DEFAULT_KEM_ALGORITHM, DEFAULT_SIGNATURE_ALGORITHM,
     validate_algorithm, verify_agent_token, verify_caller_auth,
     verify_consent_receipt, verify_guardian_token, verify_presentation,
 )
@@ -54,8 +55,8 @@ def test_config_from_env_parameterized():
         "ASTRAL_KEY_ISSUER": "https://identity.example.invalid",
         "ASTRAL_KEY_AUDIENCE": AUDIENCE,
         "ASTRAL_KEY_REQUIRE_PQ_HYBRID": "true",
-        "ASTRAL_KEY_SIGNATURE_ALGORITHMS": "Ed25519+ML-DSA-65,ES256+ML-DSA-65",
-        "ASTRAL_KEY_KEM_ALGORITHMS": "X25519+ML-KEM-768",
+        "ASTRAL_KEY_SIGNATURE_ALGORITHMS": "ML-DSA-65+Ed25519,ML-DSA-65+ES256",
+        "ASTRAL_KEY_KEM_ALGORITHMS": "ML-KEM-768+X25519",
         "ASTRAL_KEY_AGENT_SCOPES": AGENT_SCOPE + ",consent:read",
         "ASTRAL_KEY_CONSENT_PURPOSES": PURPOSE,
         "ASTRAL_KEY_AGENT_TOKEN_TTL_SECONDS": "600",
@@ -72,11 +73,25 @@ def test_config_from_env_parameterized():
 
 def test_pq_hybrid_fail_closed():
     cfg = config()
-    assert validate_algorithm("signature", "Ed25519+ML-DSA-65", True)
-    assert validate_algorithm("kem", "X25519+ML-KEM-768", True)
+    # Canonical hybrid defaults, hybrid required unless explicitly off.
+    assert cfg.require_pq_hybrid is True
+    assert DEFAULT_SIGNATURE_ALGORITHM == "ML-DSA-65+Ed25519"
+    assert DEFAULT_KEM_ALGORITHM == "ML-KEM-768+X25519"
+    assert cfg.allowed_signature_algorithms == (DEFAULT_SIGNATURE_ALGORITHM,)
+    assert cfg.allowed_kem_algorithms == (DEFAULT_KEM_ALGORITHM,)
+    # A mixed allowed list cannot smuggle a downgrade past the default.
+    assert denied(lambda: config(
+        allowed_signature_algorithms=("ML-DSA-65+Ed25519", "Ed25519")))
+    assert denied(lambda: config(
+        allowed_kem_algorithms=("ML-KEM-768+X25519", "ML-KEM-768")))
+    assert denied(lambda: validate_algorithm("kem", "ML-KEM-768", True))
+    assert denied(lambda: validate_algorithm("signature", None, True))
+    assert denied(lambda: validate_algorithm("kem", "", True))
+    assert validate_algorithm("signature", "ML-DSA-65+Ed25519", True)
+    assert validate_algorithm("kem", "ML-KEM-768+X25519", True)
     # Unknown identifiers always deny.
     assert denied(lambda: validate_algorithm("signature", "ROT13", False))
-    assert denied(lambda: validate_algorithm("kem", "X25519+ML-KEM-999", True))
+    assert denied(lambda: validate_algorithm("kem", "ML-KEM-999+X25519", True))
     # Classical-only and post-quantum-only deny when hybrid is required.
     assert denied(lambda: validate_algorithm("signature", "Ed25519", True))
     assert denied(lambda: validate_algorithm("signature", "ML-DSA-65", True))
@@ -92,6 +107,16 @@ def test_pq_hybrid_fail_closed():
                         "caps": {}, "epoch": 1})
     assert denied(lambda: verify_agent_token(
         SECRET, cfg, downgraded, AGENT_SCOPE, now=NOW))
+    pq_only = craft("agent-token", "ML-DSA-65",
+                    {"sub": "agent-1", "scopes": [AGENT_SCOPE],
+                     "caps": {}, "epoch": 1})
+    assert denied(lambda: verify_agent_token(
+        SECRET, cfg, pq_only, AGENT_SCOPE, now=NOW))
+    missing = craft("agent-token", None,
+                    {"sub": "agent-1", "scopes": [AGENT_SCOPE],
+                     "caps": {}, "epoch": 1})
+    assert denied(lambda: verify_agent_token(
+        SECRET, cfg, missing, AGENT_SCOPE, now=NOW))
     unknown = craft("agent-token", "made-up-alg",
                     {"sub": "agent-1", "scopes": [AGENT_SCOPE],
                      "caps": {}, "epoch": 1})
@@ -113,7 +138,7 @@ def test_guardian_invite_single_use_and_scoped():
         SECRET, cfg, "holder-1", "guardian-1",
         scopes=("guardian:approve", "guardian:recover"),
         required_guardians=2, total_guardians=3,
-        kem_algorithm="X25519+ML-KEM-768", now=NOW, nonce="invite-nonce-1")
+        kem_algorithm="ML-KEM-768+X25519", now=NOW, nonce="invite-nonce-1")
     # Register by the identifier inside the invite, as a service would
     # after issuing: decode claims without trusting them for auth.
     import base64 as b64mod
@@ -228,7 +253,7 @@ def test_scoped_agent_token_caps_and_epoch():
         SECRET, cfg, "agent-1", [AGENT_SCOPE],
         caps={"outbound_call": 2, "sms_send": 0},
         record_set_pseudonym="set-1",
-        kem_algorithm="X25519+ML-KEM-768", now=NOW)
+        kem_algorithm="ML-KEM-768+X25519", now=NOW)
     claims = verify_agent_token(SECRET, cfg, token, AGENT_SCOPE,
                                 current_epoch=1, now=NOW)
     assert authorize_agent_action(claims, "outbound_call", used=1)["allow"]
@@ -265,7 +290,7 @@ def test_zero_knowledge_no_pii():
         SECRET, cfg, "agent-1", [AGENT_SCOPE],
         caps={"email": 1}, now=NOW))
     # A correctly signed token carrying personal information still denies.
-    dirty = craft("agent-token", "Ed25519+ML-DSA-65",
+    dirty = craft("agent-token", "ML-DSA-65+Ed25519",
                   {"sub": "agent-1", "scopes": [AGENT_SCOPE], "caps": {},
                    "epoch": 1, "name": "Synthetic Person"})
     assert denied(lambda: verify_agent_token(
