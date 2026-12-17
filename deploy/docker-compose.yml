@@ -1,0 +1,17 @@
+services:
+  freeswitch:
+    image: placeholder/freeswitch:local-build
+    restart: unless-stopped
+    env_file: ../config/local.env
+    ports: ["5060:5060/udp", "16384-16484:16384-16484/udp"]
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: {POSTGRES_DB: ccb, POSTGRES_USER: ccb}
+    volumes: ["ccb-db:/var/lib/postgresql/data"]
+  agent-bridge:
+    build: ../services/agent-bridge
+    restart: unless-stopped
+    env_file: ../config/local.env
+    depends_on: [postgres]
+volumes: {ccb-db: {}}
