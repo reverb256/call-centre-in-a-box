@@ -13,5 +13,9 @@ services:
     build: ../services/agent-bridge
     restart: unless-stopped
     env_file: ../config/local.env
+    environment:
+      ASTRAL_KEY_REQUIRE_PQ_HYBRID: ${ASTRAL_KEY_REQUIRE_PQ_HYBRID:-true}
+      ASTRAL_KEY_SIGNATURE_ALGORITHMS: ${ASTRAL_KEY_SIGNATURE_ALGORITHMS:-ML-DSA-65+Ed25519}
+      ASTRAL_KEY_KEM_ALGORITHMS: ${ASTRAL_KEY_KEM_ALGORITHMS:-ML-KEM-768+X25519}
     depends_on: [postgres]
 volumes: {ccb-db: {}}

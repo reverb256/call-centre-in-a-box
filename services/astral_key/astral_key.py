@@ -25,7 +25,11 @@ Ed25519, ML-DSA, X25519, or ML-KEM. Production must sign and encapsulate
 with a reviewed library that implements the named hybrid combiner, and
 must fail closed when the library does not offer the configured
 identifier. Algorithm identifiers name the required production suite;
-they are never silently downgraded to whatever is available.
+they are never silently downgraded to whatever is available. The
+WebAuthn passkey root itself remains classical, because authenticators
+sign with classical algorithms today; hybrid post-quantum protection
+applies to Astral-controlled token signing and key establishment after
+that root. No quantum-proof claim is made.
 """
 import base64
 import hashlib
@@ -47,19 +51,21 @@ SIGNATURE_ALGORITHMS = {
     "ML-DSA-44": {"post_quantum": True, "hybrid": False},
     "ML-DSA-65": {"post_quantum": True, "hybrid": False},
     "ML-DSA-87": {"post_quantum": True, "hybrid": False},
-    "Ed25519+ML-DSA-65": {"post_quantum": True, "hybrid": True},
-    "ES256+ML-DSA-65": {"post_quantum": True, "hybrid": True},
-    "Ed25519+ML-DSA-87": {"post_quantum": True, "hybrid": True},
+    "ML-DSA-65+Ed25519": {"post_quantum": True, "hybrid": True},
+    "ML-DSA-65+ES256": {"post_quantum": True, "hybrid": True},
+    "ML-DSA-87+Ed25519": {"post_quantum": True, "hybrid": True},
 }
 KEM_ALGORITHMS = {
     "X25519": {"post_quantum": False, "hybrid": False},
     "ML-KEM-512": {"post_quantum": True, "hybrid": False},
     "ML-KEM-768": {"post_quantum": True, "hybrid": False},
     "ML-KEM-1024": {"post_quantum": True, "hybrid": False},
-    "X25519+ML-KEM-768": {"post_quantum": True, "hybrid": True},
-    "X25519+ML-KEM-1024": {"post_quantum": True, "hybrid": True},
+    "ML-KEM-768+X25519": {"post_quantum": True, "hybrid": True},
+    "ML-KEM-1024+X25519": {"post_quantum": True, "hybrid": True},
 }
 _REGISTRIES = {"signature": SIGNATURE_ALGORITHMS, "kem": KEM_ALGORITHMS}
+DEFAULT_SIGNATURE_ALGORITHM = "ML-DSA-65+Ed25519"
+DEFAULT_KEM_ALGORITHM = "ML-KEM-768+X25519"
 
 # Personal-information claim names, rejected at any nesting depth.
 PII_CLAIMS = {
@@ -146,8 +152,8 @@ class AstralKeyConfig:
     issuer: str = "https://identity.example.invalid"
     audience: str = "example-service"
     require_pq_hybrid: bool = True
-    allowed_signature_algorithms: tuple = ("Ed25519+ML-DSA-65",)
-    allowed_kem_algorithms: tuple = ("X25519+ML-KEM-768",)
+    allowed_signature_algorithms: tuple = ("ML-DSA-65+Ed25519",)
+    allowed_kem_algorithms: tuple = ("ML-KEM-768+X25519",)
     agent_scopes: tuple = ()
     consent_purposes: tuple = ()
     guardian_invite_ttl: int = 86400
@@ -170,10 +176,12 @@ class AstralKeyConfig:
                 raise ValueError(f"allowed {kind} algorithms must not be empty")
             for algorithm in allowed:
                 validate_algorithm(kind, algorithm, False)
-            if self.require_pq_hybrid and not any(
+            if self.require_pq_hybrid and not all(
                     _REGISTRIES[kind][a]["hybrid"] for a in allowed):
                 raise ValueError(
-                    f"hybrid required but no hybrid {kind} algorithm allowed")
+                    f"hybrid required but a non-hybrid {kind} algorithm "
+                    "is allowed; classical-only and post-quantum-only "
+                    "identifiers deny under the hybrid-required default")
         for scope in self.agent_scopes:
             if not _SCOPE_RE.match(scope):
                 raise ValueError(f"invalid agent scope: {scope!r}")

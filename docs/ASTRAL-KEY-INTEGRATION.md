@@ -35,9 +35,9 @@ timing, queue, and call duration. Public copy must say exactly that.
 
 ## Post-quantum hybrid algorithm identifiers
 
-Signature identifiers: `Ed25519+ML-DSA-65` by default, with
-`ES256+ML-DSA-65` and `Ed25519+ML-DSA-87` available. Key encapsulation
-identifiers: `X25519+ML-KEM-768` by default, with `X25519+ML-KEM-1024`
+Signature identifiers: `ML-DSA-65+Ed25519` by default, with
+`ML-DSA-65+ES256` and `ML-DSA-87+Ed25519` available. Key encapsulation
+identifiers: `ML-KEM-768+X25519` by default, with `ML-KEM-1024+X25519`
 available. Policy is fail closed:
 
 1. An unknown identifier always denies, at mint time and verify time.
@@ -50,6 +50,18 @@ available. Policy is fail closed:
 4. Turning the hybrid requirement off is an explicit operator decision
    in configuration, never a silent fallback when a library is missing
    an algorithm. A missing algorithm is an outage, not a downgrade.
+5. A missing, classical-only, post-quantum-only, or unknown identifier
+   in a token header or key-wrapping record denies before any signature
+   or unwrap is trusted.
+
+Honest limit: the WebAuthn passkey root itself remains classical,
+because authenticators sign with classical algorithms today. Hybrid
+post-quantum protection applies where Astral controls the protocol:
+token signing (`ML-DSA-65+Ed25519` by default) and key establishment
+(`ML-KEM-768+X25519` by default) after that root. No quantum-proof
+claim is made. Tokens, schema, logs, and backups carry no personal
+information: pseudonym, scopes, epoch, expiry, and predicate results
+only.
 
 ## Parameterized configuration
 
