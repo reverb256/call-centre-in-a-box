@@ -90,7 +90,7 @@ Bullets:
 - Success measured in hours returned, response time, and error rate, never headcount, never individual surveillance.
 - Training included, in plain language, for the team who will actually use it.
 
-Prices unchanged: assessment $750 credited, founding pilot $3,500 plus hardware at cost in client name, support $150/month capped, CAD, tax stated in the fixed quote, 50/50, free 20-minute discovery call, hey@reverb256.ca, Winnipeg.
+Prices: private AI assessment $750, advice and fit only, no pilot or support plan offered until a built version is tested and Jeremy approves selling it. Canonical card in CAD: websites $1,500 / $2,500 / $3,500, care $75/month, Front Door Rescue $595, Inbox and Approval Sprint $495, Qwen4 batch $95 / $299 / $599, rescue $95/hour remote or residential and $125/hour business on-site. Tax stated in the fixed quote, 50/50, free 20-minute discovery call, hey@reverb256.ca, Winnipeg, Manitoba.
 
 ## Implementation sequence
 
